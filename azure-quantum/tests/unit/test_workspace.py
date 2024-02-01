@@ -88,9 +88,12 @@ class TestWorkspace(QuantumTestBase):
         )
         self.assertEqual(ws.location, "eastus")
 
-    def test_parse_connection_string(self):
+    def test_workspace_from_connection_string(self):
         workspace = Workspace.from_connection_string(SIMPLE_CONNECTION_STRING)
         self.assertEqual(workspace.location, LOCATION)
+        self.assertEqual(workspace.subscription_id, SUBSCRIPTION_ID)
+        self.assertEqual(workspace.name, WORKSPACE)
+        self.assertEqual(workspace.resource_group, RESOURCE_GROUP)
         self.assertIsInstance(workspace.credential, AzureKeyCredential)
         self.assertEqual(workspace.credential.key, API_KEY)
         # pylint: disable=protected-access
@@ -119,23 +122,6 @@ class TestWorkspace(QuantumTestBase):
             self.assertEqual(id(auth_policy._credential),
                              id(workspace.credential))
 
-    def test_workspace_from_connection_string(self):
-        with mock.patch.dict(
-            os.environ,
-            clear=True
-        ):
-            workspace = Workspace.from_connection_string(SIMPLE_CONNECTION_STRING)
-            self.assertEqual(workspace.location, LOCATION)
-            self.assertIsInstance(workspace.credential, AzureKeyCredential)
-            self.assertEqual(workspace.credential.key, API_KEY)
-            # pylint: disable=protected-access
-            self.assertIsInstance(
-                workspace._client._config.authentication_policy,
-                AzureKeyCredentialPolicy)
-            auth_policy = workspace._client._config.authentication_policy
-            self.assertEqual(auth_policy._name, QUANTUM_API_KEY_HEADER)
-            self.assertEqual(id(auth_policy._credential),
-                             id(workspace.credential))
 
     def test_create_workspace_instance_invalid(self):
         def assert_value_error(exception):
