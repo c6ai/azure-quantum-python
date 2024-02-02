@@ -147,8 +147,7 @@ class TestWorkspace(QuantumTestBase):
             credential = ClientSecretCredential(
                 tenant_id=connection_params.tenant_id,
                 client_id=connection_params.client_id,
-                client_secret=connection_params.client_secret,
-                validate_authority=False)
+                client_secret=connection_params.client_secret)
             workspace = self.create_workspace(credential=credential)
             targets = workspace.get_targets()
             self.assertGreater(len(targets), 1)

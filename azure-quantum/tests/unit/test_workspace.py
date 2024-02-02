@@ -23,17 +23,18 @@ from azure.core.credentials import AzureKeyCredential
 from azure.core.pipeline.policies import AzureKeyCredentialPolicy
 from azure.identity import EnvironmentCredential
 
+
+SIMPLE_RESOURCE_ID = ConnectionConstants.VALID_RESOURCE_ID(
+    subscription_id=SUBSCRIPTION_ID,
+    resource_group=RESOURCE_GROUP,
+    workspace_name=WORKSPACE,
+)
 SIMPLE_CONNECTION_STRING = ConnectionConstants.VALID_CONNECTION_STRING(
     subscription_id=SUBSCRIPTION_ID,
     resource_group=RESOURCE_GROUP,
     workspace_name=WORKSPACE,
     api_key=API_KEY,
     quantum_endpoint=ConnectionConstants.QUANTUM_BASE_URL(LOCATION)
-)
-SIMPLE_RESOURCE_ID = ConnectionConstants.VALID_RESOURCE_ID(
-    subscription_id=SUBSCRIPTION_ID,
-    resource_group=RESOURCE_GROUP,
-    workspace_name=WORKSPACE,
 )
 
 

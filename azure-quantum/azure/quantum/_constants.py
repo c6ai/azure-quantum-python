@@ -83,6 +83,6 @@ class ConnectionConstants:
 	    f"WorkspaceName={workspace_name};" +
 	    f"ApiKey={api_key};" +
 	    f"QuantumEndpoint={quantum_endpoint};"
-	)
+    )
 
     QUANTUM_API_KEY_HEADER = "x-ms-quantum-api-key"
