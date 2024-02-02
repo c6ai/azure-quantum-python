@@ -17,22 +17,20 @@ from common import (
 from azure.quantum import Workspace
 from azure.quantum._constants import (
     EnvironmentVariables,
-    VALID_RESOURCE_ID,
-    QUANTUM_BASE_URL,
-    QUANTUM_API_KEY_HEADER,
-    VALID_CONNECTION_STRING,
+    ConnectionConstants,
 )
+from azure.quantum._authentication import _DefaultAzureCredential
 from azure.core.credentials import AzureKeyCredential
 from azure.core.pipeline.policies import AzureKeyCredentialPolicy
 
-SIMPLE_CONNECTION_STRING = VALID_CONNECTION_STRING(
+SIMPLE_CONNECTION_STRING = ConnectionConstants.VALID_CONNECTION_STRING(
     subscription_id=SUBSCRIPTION_ID,
     resource_group=RESOURCE_GROUP,
     workspace_name=WORKSPACE,
     api_key=API_KEY,
-    quantum_endpoint=QUANTUM_BASE_URL(LOCATION)
+    quantum_endpoint=ConnectionConstants.QUANTUM_BASE_URL(LOCATION)
 )
-SIMPLE_RESOURCE_ID = VALID_RESOURCE_ID(
+SIMPLE_RESOURCE_ID = ConnectionConstants.VALID_RESOURCE_ID(
     subscription_id=SUBSCRIPTION_ID,
     resource_group=RESOURCE_GROUP,
     workspace_name=WORKSPACE,
@@ -100,17 +98,19 @@ class TestWorkspace(QuantumTestBase):
         self.assertIsInstance(workspace._client._config.authentication_policy,
                               AzureKeyCredentialPolicy)
         auth_policy = workspace._client._config.authentication_policy
-        self.assertEqual(auth_policy._name, QUANTUM_API_KEY_HEADER)
+        self.assertEqual(auth_policy._name, ConnectionConstants.QUANTUM_API_KEY_HEADER)
         self.assertEqual(id(auth_policy._credential), id(workspace.credential))
 
     def test_env_connection_string(self):
-        with mock.patch.dict(
-            os.environ,
-            {EnvironmentVariables.CONNECTION_STRING: SIMPLE_CONNECTION_STRING},
-            clear=True
-        ):
+        with mock.patch.dict(os.environ):
+            self.clear_env_vars(os.environ)
+            os.environ[EnvironmentVariables.CONNECTION_STRING] = SIMPLE_CONNECTION_STRING
+
             workspace = Workspace()
             self.assertEqual(workspace.location, LOCATION)
+            self.assertEqual(workspace.subscription_id, SUBSCRIPTION_ID)
+            self.assertEqual(workspace.name, WORKSPACE)
+            self.assertEqual(workspace.resource_group, RESOURCE_GROUP)
             self.assertIsInstance(workspace.credential, AzureKeyCredential)
             self.assertEqual(workspace.credential.key, API_KEY)
             # pylint: disable=protected-access
@@ -118,9 +118,49 @@ class TestWorkspace(QuantumTestBase):
                 workspace._client._config.authentication_policy,
                 AzureKeyCredentialPolicy)
             auth_policy = workspace._client._config.authentication_policy
-            self.assertEqual(auth_policy._name, QUANTUM_API_KEY_HEADER)
+            self.assertEqual(auth_policy._name, ConnectionConstants.QUANTUM_API_KEY_HEADER)
             self.assertEqual(id(auth_policy._credential),
                              id(workspace.credential))
+
+        # assert that the connection string environment variable
+        # does not overwrite values that were set
+        # via the other environment variables
+        with mock.patch.dict(os.environ):
+            self.clear_env_vars(os.environ)
+
+            wrong_subscription_id = "00000000-2BAD-2BAD-2BAD-000000000000"
+            wrong_resource_group = "wrongrg"
+            wrong_workspace = "wrong-workspace"
+            wrong_location = "wrong-location"
+
+            # make sure the values above are really different from the default values
+            self.assertNotEqual(wrong_subscription_id, SUBSCRIPTION_ID)
+            self.assertNotEqual(wrong_resource_group, RESOURCE_GROUP)
+            self.assertNotEqual(wrong_workspace, WORKSPACE)
+            self.assertNotEqual(wrong_location, LOCATION)
+
+            connection_string = ConnectionConstants.VALID_CONNECTION_STRING(
+                subscription_id=wrong_subscription_id,
+                resource_group=wrong_resource_group,
+                workspace_name=wrong_workspace,
+                api_key=API_KEY,
+                quantum_endpoint=ConnectionConstants.QUANTUM_BASE_URL(wrong_location)
+            )
+
+            os.environ[EnvironmentVariables.CONNECTION_STRING] = connection_string
+            os.environ[EnvironmentVariables.LOCATION] = LOCATION
+            os.environ[EnvironmentVariables.SUBSCRIPTION_ID] = SUBSCRIPTION_ID
+            os.environ[EnvironmentVariables.RESOURCE_GROUP] = RESOURCE_GROUP
+            os.environ[EnvironmentVariables.WORKSPACE_NAME] = WORKSPACE
+
+            workspace = Workspace()
+            self.assertEqual(workspace.location, LOCATION)
+            self.assertEqual(workspace.subscription_id, SUBSCRIPTION_ID)
+            self.assertEqual(workspace.resource_group, RESOURCE_GROUP)
+            self.assertEqual(workspace.name, WORKSPACE)
+            self.assertIsInstance(workspace.credential, _DefaultAzureCredential)
+            # pylint: disable=protected-access
+            self.assertIsNone(workspace._client._config.authentication_policy)
 
 
     def test_create_workspace_instance_invalid(self):
@@ -129,7 +169,7 @@ class TestWorkspace(QuantumTestBase):
                           exception.args[0])
 
         with mock.patch.dict(os.environ):
-            self.clear_env_var(os.environ)
+            self.clear_env_vars(os.environ)
 
             # missing location
             with self.assertRaises(ValueError) as context:
@@ -279,7 +319,7 @@ class TestWorkspace(QuantumTestBase):
         app_id = "MyEnvVarAppId"
         user_agent = "MyUserAgent"
         with mock.patch.dict(os.environ):
-            self.clear_env_var(os.environ)
+            self.clear_env_vars(os.environ)
 
             # no UserAgent parameter and no EnvVar AppId
             os.environ[EnvironmentVariables.USER_AGENT_APPID] = ""
